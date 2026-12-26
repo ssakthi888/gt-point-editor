@@ -282,6 +282,7 @@ def create_tables():
                        ("INSERT OR IGNORE INTO settings VALUES (?, ?)", [f"fields_{kind}", json.dumps(FIXED_FIELDS)]),
                        ("INSERT OR IGNORE INTO settings VALUES (?, '0')", [f"last_fid_{kind}"])]
     run_sql(statements)
+    run_sql([(f"CREATE INDEX IF NOT EXISTS {points_table(kind)}_district ON {points_table(kind)} (district_en)", []) for kind in KINDS])
     return True
 
 
@@ -525,7 +526,8 @@ def store_points(kind, points, fields, keep_outside=False):
         raise EditorError(f"None of the {kind} points falls inside a village.")
     replace_table(points_table(kind), table_columns(fields), ["fid", *(c for c, _ in fields)], point_rows(stored, fields), len(stored),
                   finish=[("INSERT OR REPLACE INTO settings VALUES (?, ?)", [f"fields_{kind}", json.dumps(fields, ensure_ascii=False)]),
-                          ("INSERT OR REPLACE INTO settings VALUES (?, ?)", [f"last_fid_{kind}", str(int(points.index.max()))])])
+                          ("INSERT OR REPLACE INTO settings VALUES (?, ?)", [f"last_fid_{kind}", str(int(points.index.max()))]),
+                          (f"CREATE INDEX IF NOT EXISTS {points_table(kind)}_district ON {points_table(kind)} (district_en)", [])])
     return outside
 
 
@@ -768,6 +770,7 @@ def with_data_reserved(action, district=None):
         return action()
     finally:
         overview.clear()
+        points_count.clear()
         locks["admin"] = None
 
 
@@ -1015,13 +1018,16 @@ def open_section(data):
     if busy:
         st.caption(f"Being edited now: {', '.join(busy)}")
 
+@st.cache_data(ttl=600, show_spinner=False)
+def points_count(kind):
+    return run_sql([(f"SELECT COUNT(*) AS n FROM {points_table(kind)}", [])])[0][0]["n"]
 
 def points_section(kind, data):
     if not data["districts"]:
         st.info("Upload the village file first.")
         return
     try:
-        count = run_sql([(f"SELECT COUNT(*) AS n FROM {points_table(kind)}", [])])[0][0]["n"]
+        count = points_count(kind)
     except EditorError as e:
         st.error(str(e))
         return
