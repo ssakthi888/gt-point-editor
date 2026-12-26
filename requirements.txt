@@ -1,0 +1,9 @@
+streamlit>=1.69
+geopandas>=1.1
+pyogrio>=0.12
+shapely>=2.1
+pandas>=2.3
+numpy>=2.0
+rasterio>=1.4
+pillow>=11
+requests>=2.32
